@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Universe & Planet Structure Explorer — OLED</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #f4f6ff;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .nav-panel {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: calc(100vh - 66px);
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: 16px;
+      background: rgba(12, 13, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+    .nav-panel::-webkit-scrollbar {
+      width: 4px;
+    }
+    .nav-panel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    .nav-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: rgba(180, 195, 255, 0.65);
+      padding: 2px 8px 4px;
+    }
+    .nav-panel button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(235, 240, 255, 0.82);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .nav-panel button:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .nav-panel button.active {
+      background: rgba(115, 145, 255, 0.24);
+      border-color: rgba(155, 180, 255, 0.45);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .info-card {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 270px;
+      padding: 13px 15px;
+      border-radius: 16px;
+      background: rgba(12, 13, 20, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+    .info-card h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #ffffff;
+    }
+    .info-card .tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(130, 155, 255, 0.2);
+      color: #b8c8ff;
+      margin-bottom: 8px;
+    }
+    .info-card p {
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(225, 232, 255, 0.82);
+      margin-bottom: 10px;
+    }
+    .cutaway-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(155, 185, 255, 0.4);
+      background: rgba(115, 145, 255, 0.2);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 8px;
+    }
+    .cutaway-btn:hover {
+      background: rgba(115, 145, 255, 0.34);
+    }
+    .cutaway-btn.active {
+      background: rgba(255, 165, 75, 0.28);
+      border-color: rgba(255, 195, 115, 0.65);
+      color: #ffe8b8;
+    }
+    .layers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 8px;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: rgba(235, 240, 255, 0.85);
+    }
+    .layer-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .hint {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(12, 13, 20, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      color: rgba(235, 240, 255, 0.82);
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="nav-panel" id="navPanel">
+    <div class="nav-title">Explore Universe</div>
+  </div>
+  <div class="info-card" id="infoCard">
+    <h2 id="infoTitle">Solar System Overview</h2>
+    <div class="tag" id="infoTag">Star System · Orion Arm</div>
+    <p id="infoDesc">Click any planet or moon to fly close, drag to rotate 360°, scroll to zoom, or toggle Internal Cutaway Structure.</p>
+    <button class="cutaway-btn" id="cutawayBtn" style="display:none;">Toggle 3D Internal Structure (C)</button>
+    <div class="layers-list" id="layersList" style="display:none;"></div>
+  </div>
+  <canvas id="universe"></canvas>
+  <div class="hint" id="hintBar">Click planet: fly close · C: internal cutaway structure · Drag: 3D rotate · Scroll: zoom · H: hide UI</div>
+
+  <script>
+    const canvas = document.getElementById('universe');
+    const ctx = canvas.getContext('2d');
+    const navPanel = document.getElementById('navPanel');
+    const infoCard = document.getElementById('infoCard');
+    const infoTitle = document.getElementById('infoTitle');
+    const infoTag = document.getElementById('infoTag');
+    const infoDesc = document.getElementById('infoDesc');
+    const cutawayBtn = document.getElementById('cutawayBtn');
+    const layersList = document.getElementById('layersList');
+    const hintBar = document.getElementById('hintBar');
+
+    let width = 0;
+    let height = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    let paused = false;
+    let cutawayMode = false;
+    let simTime = 0;
+    let lastTs = performance.now();
+
+    const cam = {
+      yaw: 0.42,
+      pitch: 0.52,
+      targetYaw: 0.42,
+      targetPitch: 0.52,
+      zoom: 0.95,
+      targetZoom: 0.95,
+      focusX: 0,
+      focusY: 0,
+      focusZ: 0,
+      targetFocusX: 0,
+      targetFocusY: 0,
+      targetFocusZ: 0,
+      selectedId: 'solar',
+      dragging: false,
+      dragMoved: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    const sprites = {};
+    function makeSprite(key, inner, mid) {
+      const s = 128;
+      const c = document.createElement('canvas');
+      c.width = s;
+      c.height = s;
+      const g = c.getContext('2d');
+      const h = s * 0.5;
+      const grad = g.createRadialGradient(h, h, 1, h, h, h);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(0.42, mid);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, s, s);
+      sprites[key] = c;
+    }
+
+    makeSprite('sun', 'rgba(255, 245, 190, 0.96)', 'rgba(255, 155, 45, 0.34)');
+    makeSprite('galaxy', 'rgba(240, 225, 255, 0.9)', 'rgba(130, 105, 255, 0.25)');
+    makeSprite('nebulaPink', 'rgba(255, 110, 180, 0.35)', 'rgba(160, 60, 220, 0.10)');
+    makeSprite('nebulaCyan', 'rgba(90, 220, 255, 0.32)', 'rgba(40, 110, 220, 0.09)');
+    makeSprite('bh', 'rgba(255, 190, 110, 0.85)', 'rgba(255, 95, 30, 0.24)');
+
+    function drawGlow(key, x, y, r, alpha = 1) {
+      const sp = sprites[key];
+      if (!sp || r <= 0.5) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.drawImage(sp, x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    }
+
+    const BODIES = [
+      {
+        id: 'milkyway',
+        name: 'Milky Way Galaxy',
+        tag: 'Barred Spiral Galaxy · 100,000 ly',
+        desc: 'Our home galaxy with 100–400 billion stars, spiral arms, nebulae, and supermassive center.',
+        dot: '#c7a6ff',
+        defaultZoom: 0.18,
+        isView: true
+      },
+      {
+        id: 'solar',
+        name: 'Solar System Overview',
+        tag: 'Star System · Orion Arm',
+        desc: 'Click any planet on screen or in this list to fly directly to it and inspect its 3D internal structure.',
+        dot: '#ffd166',
+        defaultZoom: 0.95,
+        isView: true
+      },
+      {
+        id: 'sun',
+        name: 'The Sun',
+        tag: 'G-Type Main-Sequence Star · 5,500°C',
+        desc: 'Nuclear fusion engine powering the Solar System. Toggle Cutaway to inspect its Core, Radiative & Convective zones.',
+        dot: '#ffbe3d',
+        dist: 0,
+        radius: 26,
+        speed: 0,
+        phase: 0,
+        c1: '#fffbe0',
+        c2: '#ffbe3d',
+        c3: '#e85d04',
+        defaultZoom: 4.5,
+        layers: [
+          { name: 'Photosphere (5,500°C)', frac: 1.0, color: '#ffbe3d' },
+          { name: 'Convective Zone', frac: 0.84, color: '#ff7b00' },
+          { name: 'Radiative Zone', frac: 0.62, color: '#ffea75' },
+          { name: 'Fusion Core (15M°C)', frac: 0.28, color: '#ffffff' }
+        ],
+        moons: []
+      },
+      {
+        id: 'mercury',
+        name: 'Mercury',
+        tag: 'Terrestrial Planet · 4,879 km',
+        desc: 'Heavily cratered rocky world dominated by an oversized metallic iron-nickel core.',
+        dot: '#b5b8c4',
+        dist: 58,
+        radius: 3.8,
+        speed: 1.65,
+        phase: 0.4,
+        c1: '#d8dbe6',
+        c2: '#9a9eab',
+        c3: '#4a4d57',
+        surfaceType: 'cratered',
+        defaultZoom: 18.0,
+        layers: [
+          { name: 'Silicate Crust', frac: 1.0, color: '#9a9eab' },
+          { name: 'Rocky Mantle', frac: 0.88, color: '#7a5c43' },
+          { name: 'Molten Outer Core', frac: 0.72, color: '#ff8c42' },
+          { name: 'Solid Iron Core', frac: 0.42, color: '#ffd166' }
+        ],
+        moons: []
+      },
+      {
+        id: 'venus',
+        name: 'Venus',
+        tag: 'Terrestrial Planet · 12,104 km',
+        desc: 'Dense CO2 & sulfuric acid cloud layers hiding a volcanic basaltic crust and iron core.',
+        dot: '#f2c57c',
+        dist: 86,
+        radius: 5.6,
+        speed: 1.22,
+        phase: 2.1,
+        c1: '#fff0c2',
+        c2: '#e6b86a',
+        c3: '#8c6227',
+        atmosphere: 'rgba(255, 215, 130, 0.28)',
+        surfaceType: 'venus',
+        defaultZoom: 13.5,
+        layers: [
+          { name: 'Sulfuric Cloud Deck', frac: 1.0, color: '#f2c57c' },
+          { name: 'Basaltic Crust', frac: 0.92, color: '#8f4b28' },
+          { name: 'Silicate Mantle', frac: 0.82, color: '#d96b27' },
+          { name: 'Iron-Nickel Core', frac: 0.48, color: '#ffbe3d' }
+        ],
+        moons: []
+      },
+      {
+        id: 'earth',
+        name: 'Earth & Moon',
+        tag: 'Terrestrial Planet · 12,742 km',
+        desc: 'Oceans, continents, cloud systems, and our orbiting Moon. Toggle Cutaway to see Earth’s inner core & mantle.',
+        dot: '#4da6ff',
+        dist: 120,
+        radius: 6.4,
+        speed: 0.95,
+        phase: 3.6,
+        c1: '#80c8ff',
+        c2: '#2b7de9',
+        c3: '#10346b',
+        surfaceType: 'earth',
+        atmosphere: 'rgba(110, 190, 255, 0.36)',
+        defaultZoom: 12.5,
+        layers: [
+          { name: 'Oceanic & Continental Crust', frac: 1.0, color: '#2b7de9' },
+          { name: 'Upper & Lower Mantle', frac: 0.92, color: '#d95d24' },
+          { name: 'Liquid Outer Core', frac: 0.54, color: '#ff9f1c' },
+          { name: 'Solid Inner Core', frac: 0.24, color: '#fff3b0' }
+        ],
+        moons: [
+          { name: 'Moon', dist: 15, r: 1.75, speed: 3.6, color: '#dce2ed', phase: 0.8 }
+        ]
+      },
+      {
+        id: 'mars',
+        name: 'Mars',
+        tag: 'Terrestrial Planet · 6,779 km',
+        desc: 'Iron-oxide deserts, polar ice caps, Valles Marineris canyon, and moons Phobos & Deimos.',
+        dot: '#e06348',
+        dist: 156,
+        radius: 4.9,
+        speed: 0.74,
+        phase: 5.1,
+        c1: '#f5957a',
+        c2: '#c94a30',
+        c3: '#5e1d10',
+        surfaceType: 'mars',
+        atmosphere: 'rgba(240, 120, 90, 0.22)',
+        defaultZoom: 15.0,
+        layers: [
+          { name: 'Iron-Oxide Crust', frac: 1.0, color: '#c94a30' },
+          { name: 'Silicate Mantle', frac: 0.90, color: '#a84323' },
+          { name: 'Iron-Sulfur Core', frac: 0.48, color: '#f4a261' }
+        ],
+        moons: [
+          { name: 'Phobos', dist: 10, r: 0.95, speed: 4.5, color: '#bfb6ad', phase: 0.3 },
+          { name: 'Deimos', dist: 14, r: 0.8, speed: 3.1, color: '#a89f96', phase: 2.4 }
+        ]
+      },
+      {
+        id: 'jupiter',
+        name: 'Jupiter',
+        tag: 'Gas Giant · 139,820 km',
+        desc: 'Turbulent ammonia cloud belts, Great Red Spot storm, liquid metallic hydrogen ocean, and 4 Galilean moons.',
+        dot: '#d9a066',
+        dist: 224,
+        radius: 14.5,
+        speed: 0.44,
+        phase: 1.2,
+        c1: '#f5dec2',
+        c2: '#c98e5b',
+        c3: '#5c3a1e',
+        surfaceType: 'jupiter',
+        defaultZoom: 6.2,
+        layers: [
+          { name: 'Ammonia Cloud Bands', frac: 1.0, color: '#d9a066' },
+          { name: 'Liquid Molecular Hydrogen', frac: 0.88, color: '#7ea8be' },
+          { name: 'Metallic Hydrogen Ocean', frac: 0.68, color: '#457b9d' },
+          { name: 'Dense Rocky-Ice Core', frac: 0.22, color: '#ffb703' }
+        ],
+        moons: [
+          { name: 'Io', dist: 21, r: 1.5, speed: 4.2, color: '#f7d560', phase: 0.2 },
+          { name: 'Europa', dist: 26, r: 1.35, speed: 3.3, color: '#e6edf5', phase: 1.7 },
+          { name: 'Ganymede', dist: 32, r: 1.9, speed: 2.5, color: '#b8b0a6', phase: 3.1 },
+          { name: 'Callisto', dist: 38, r: 1.7, speed: 1.9, color: '#8c857d', phase: 4.6 }
+        ]
+      },
+      {
+        id: 'saturn',
+        name: 'Saturn',
+        tag: 'Gas Giant · 116,460 km',
+        desc: 'Multi-band icy ring system with Cassini Division, metallic hydrogen interior, Titan & Enceladus.',
+        dot: '#e6c88a',
+        dist: 294,
+        radius: 12.2,
+        speed: 0.33,
+        phase: 4.2,
+        c1: '#faecc8',
+        c2: '#d4b072',
+        c3: '#66502b',
+        surfaceType: 'saturn',
+        ring: { inner: 16.2, outer: 30.0, tilt: 0.36 },
+        defaultZoom: 5.8,
+        layers: [
+          { name: 'Upper Cloud Atmosphere', frac: 1.0, color: '#e6c88a' },
+          { name: 'Liquid Hydrogen Layer', frac: 0.86, color: '#8ecae6' },
+          { name: 'Metallic Hydrogen', frac: 0.56, color: '#3d5a80' },
+          { name: 'Rocky-Ice Core', frac: 0.26, color: '#f4a261' }
+        ],
+        moons: [
+          { name: 'Enceladus', dist: 34, r: 1.2, speed: 3.4, color: '#ffffff', phase: 1.1 },
+          { name: 'Titan', dist: 42, r: 2.05, speed: 2.2, color: '#e8a856', phase: 3.8 }
+        ]
+      },
+      {
+        id: 'uranus',
+        name: 'Uranus',
+        tag: 'Ice Giant · 50,724 km',
+        desc: 'Methane-tinted cyan ice giant tilted 98° on its side with icy mantle and vertical rings.',
+        dot: '#7ce0e6',
+        dist: 358,
+        radius: 8.6,
+        speed: 0.23,
+        phase: 2.7,
+        c1: '#c4f7fa',
+        c2: '#6ecfd6',
+        c3: '#266166',
+        ring: { inner: 12.0, outer: 15.8, tilt: 1.28 },
+        defaultZoom: 8.5,
+        layers: [
+          { name: 'H2-He-Methane Atmosphere', frac: 1.0, color: '#7ce0e6' },
+          { name: 'Water-Ammonia-Methane Ice', frac: 0.80, color: '#2a9d8f' },
+          { name: 'Silicate-Iron Core', frac: 0.28, color: '#b5838d' }
+        ],
+        moons: [
+          { name: 'Titania', dist: 20, r: 1.35, speed: 2.6, color: '#cfd8e3', phase: 1.9 }
+        ]
+      },
+      {
+        id: 'neptune',
+        name: 'Neptune',
+        tag: 'Ice Giant · 49,244 km',
+        desc: 'Deep azure supersonic storm world with hot pressurized water-ammonia-methane ice mantle.',
+        dot: '#4c72ff',
+        dist: 414,
+        radius: 8.3,
+        speed: 0.17,
+        phase: 0.8,
+        c1: '#85a6ff',
+        c2: '#385be0',
+        c3: '#132266',
+        surfaceType: 'neptune',
+        atmosphere: 'rgba(85, 130, 255, 0.32)',
+        defaultZoom: 8.8,
+        layers: [
+          { name: 'Methane Cloud Atmosphere', frac: 1.0, color: '#4c72ff' },
+          { name: 'Superionic Ice Mantle', frac: 0.80, color: '#3a86ff' },
+          { name: 'Rocky Core', frac: 0.30, color: '#adb5bd' }
+        ],
+        moons: [
+          { name: 'Triton', dist: 19, r: 1.5, speed: -2.4, color: '#e6d8e8', phase: 2.5 }
+        ]
+      },
+      {
+        id: 'pluto',
+        name: 'Pluto (Kuiper Belt)',
+        tag: 'Dwarf Planet · 2,377 km',
+        desc: 'Nitrogen-ice glaciers (Sputnik Planitia) over a water-ice mantle and rocky core, orbited by Charon.',
+        dot: '#d4bfa8',
+        dist: 465,
+        radius: 3.4,
+        speed: 0.13,
+        phase: 5.5,
+        c1: '#f0e2d3',
+        c2: '#b89f86',
+        c3: '#524335',
+        defaultZoom: 18.0,
+        layers: [
+          { name: 'Nitrogen & Methane Ice Crust', frac: 1.0, color: '#e6ccb2' },
+          { name: 'Water-Ice Mantle', frac: 0.86, color: '#90e0ef' },
+          { name: 'Hydrated Rock Core', frac: 0.64, color: '#7f5539' }
+        ],
+        moons: [
+          { name: 'Charon', dist: 8.5, r: 1.35, speed: 2.8, color: '#b5b8c2', phase: 0.5 }
+        ]
+      },
+      {
+        id: 'blackhole',
+        name: 'Sagittarius A* (Core)',
+        tag: 'Supermassive Black Hole · Milky Way Center',
+        desc: '4-million-solar-mass black hole at the heart of our Milky Way surrounded by a relativistic accretion disk.',
+        dot: '#ff9f43',
+        defaultZoom: 1.35,
+        isView: true
+      }
+    ];
+
+    const bodyMap = {};
+    BODIES.forEach((b) => {
+      bodyMap[b.id] = b;
+      const btn = document.createElement('button');
+      btn.dataset.id = b.id;
+      btn.innerHTML = `<span class="dot" style="background:${b.dot}"></span><span>${b.name}</span>`;
+      btn.addEventListener('click', () => selectBody(b.id));
+      navPanel.appendChild(btn);
+    });
+
+    function updateInfoPanel(b) {
+      infoTitle.textContent = b.name;
+      infoTag.textContent = b.tag;
+      infoDesc.textContent = b.desc;
+
+      if (b.layers && b.layers.length > 0) {
+        cutawayBtn.style.display = 'block';
+        cutawayBtn.classList.toggle('active', cutawayMode);
+        cutawayBtn.textContent = cutawayMode
+          ? 'Showing 3D Internal Cutaway (C)'
+          : 'Inspect 3D Internal Structure (C)';
+
+        layersList.style.display = 'flex';
+        layersList.innerHTML = b.layers
+          .map(
+            (l) =>
+              `<div class="layer-item"><span class="layer-swatch" style="background:${l.color}"></span><span>${l.name}</span></div>`
+          )
+          .join('');
+      } else {
+        cutawayBtn.style.display = 'none';
+        layersList.style.display = 'none';
+      }
+    }
+
+    function toggleCutaway() {
+      const b = bodyMap[cam.selectedId];
+      if (!b || !b.layers) return;
+      cutawayMode = !cutawayMode;
+      updateInfoPanel(b);
+    }
+
+    cutawayBtn.addEventListener('click', toggleCutaway);
+
+    function selectBody(id) {
+      const b = bodyMap[id];
+      if (!b) return;
+      cam.selectedId = id;
+      cam.targetZoom = b.defaultZoom || 1.0;
+
+      if (id === 'milkyway') {
+        cam.targetPitch = 0.62;
+      } else if (id === 'blackhole') {
+        cam.targetPitch = 0.24;
+      } else if (!b.isView && b.id !== 'sun') {
+        cam.targetPitch = 0.30;
+      }
+
+      updateInfoPanel(b);
+
+      Array.from(navPanel.querySelectorAll('button')).forEach((el) => {
+        el.classList.toggle('active', el.dataset.id === id);
+      });
+    }
+
+    const bgStars = [];
+    const milkyWayStars = [];
+    const asteroidBelt = [];
+    const kuiperBelt = [];
+    const bhDisk = [];
+    const screenHitTargets = [];
+
+    function initCosmicField() {
+      bgStars.length = 0;
+      for (let i = 0; i < 280; i++) {
+        bgStars.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 0.55 + Math.random() * 1.35,
+          phase: Math.random() * Math.PI * 2,
+          color: i % 4 === 0 ? '#b8d8ff' : (i % 5 === 0 ? '#ffe0bd' : '#ffffff')
+        });
+      }
+
+      milkyWayStars.length = 0;
+      const arms = 4;
+      const armPalette = ['#ffffff', '#a6ceff', '#d4b3ff', '#ff9ebb', '#ffe5a8'];
+      for (let i = 0; i < 1600; i++) {
+        const arm = i % arms;
+        const t = Math.pow(Math.random(), 0.78);
+        const r = 560 + t * 2200;
+        const spin = t * 4.2;
+        const spread = (Math.random() - 0.5) * (0.55 + t * 0.45);
+        const angle = (arm * Math.PI * 2) / arms + spin + spread;
+        const yOff = (Math.random() - 0.5) * (140 * (1 - t * 0.6));
+        milkyWayStars.push({
+          r,
+          angle,
+          y: yOff,
+          size: 1.2 + Math.random() * 2.2,
+          color: armPalette[i % armPalette.length],
+          alpha: 0.35 + Math.random() * 0.55
+        });
+      }
+
+      asteroidBelt.length = 0;
+      for (let i = 0; i < 420; i++) {
+        const r = 178 + Math.random() * 26;
+        asteroidBelt.push({
+          r,
+          angle: Math.random() * Math.PI * 2,
+          speed: 0.52 + (190 / r) * 0.12,
+          y: (Math.random() - 0.5) * 6,
+          size: 0.8 + Math.random() * 1.2,
+          alpha: 0.35 + Math.random() * 0.45
+        });
+      }
+
+      kuiperBelt.length = 0;
+      for (let i = 0; i < 360; i++) {
+        const r = 440 + Math.random() * 85;
+        kuiperBelt.push({
+          r,
+          angle: Math.random() * Math.PI * 2,
+          speed: 0.1 + (450 / r) * 0.04,
+          y: (Math.random() - 0.5) * 14,
+          size: 0.9 + Math.random() * 1.3,
+          alpha: 0.28 + Math.random() * 0.38
+        });
+      }
+
+      bhDisk.length = 0;
+      for (let i = 0; i < 720; i++) {
+        const t = Math.random();
+        const r = 52 + Math.pow(t, 1.15) * 165;
+        bhDisk.push({
+          r,
+          a: Math.random() * Math.PI * 2,
+          speed: 0.6 + (130 / r) * 0.9,
+          y: (Math.random() - 0.5) * 3.5,
+          size: 1.0 + (1 - t) * 1.7,
+          color: t < 0.28 ? '#fff4cc' : (t < 0.65 ? '#ff9f43' : '#ee5253'),
+          alpha: 0.5 + (1 - t) * 0.45
+        });
+      }
+    }
+
+    function getBodyPosition3D(b, time) {
+      if (!b || b.isView || b.id === 'sun') {
+        return { x: 0, y: 0, z: 0 };
+      }
+      const a = b.phase + time * b.speed * 0.45;
+      return {
+        x: Math.cos(a) * b.dist,
+        y: 0,
+        z: Math.sin(a) * b.dist
+      };
+    }
+
+    function project3D(wx, wy, wz) {
+      const rx = wx - cam.focusX;
+      const ry = wy - cam.focusY;
+      const rz = wz - cam.focusZ;
+
+      const cy = Math.cos(cam.yaw);
+      const sy = Math.sin(cam.yaw);
+      const cp = Math.cos(cam.pitch);
+      const sp = Math.sin(cam.pitch);
+
+      const x1 = rx * cy - rz * sy;
+      const z1 = rx * sy + rz * cy;
+
+      const y2 = ry * cp - z1 * sp;
+      const z2 = ry * sp + z1 * cp;
+
+      const fov = 620;
+      const camDist = fov / cam.zoom;
+      const depth = camDist + z2;
+      if (depth <= 12) return null;
+
+      const scale = camDist / depth;
+      return {
+        x: width * 0.5 + x1 * scale,
+        y: height * 0.5 + y2 * scale,
+        scale,
+        z: z2
+      };
+    }
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      cam.dragging = true;
+      cam.dragMoved = false;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!cam.dragging) return;
+      const dx = e.clientX - cam.lastX;
+      const dy = e.clientY - cam.lastY;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) cam.dragMoved = true;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      cam.targetYaw += dx * 0.0065;
+      cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + dy * 0.0065));
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (cam.dragging && !cam.dragMoved) {
+        for (let i = screenHitTargets.length - 1; i >= 0; i--) {
+          const t = screenHitTargets[i];
+          const dist = Math.hypot(e.clientX - t.x, e.clientY - t.y);
+          if (dist <= Math.max(16, t.r + 8)) {
+            selectBody(t.id);
+            break;
+          }
+        }
+      }
+      cam.dragging = false;
+    });
+
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 0.88 : 1.14;
+      cam.targetZoom = Math.max(0.12, Math.min(28.0, cam.targetZoom * factor));
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        paused = !paused;
+      } else if (e.code === 'KeyC') {
+        toggleCutaway();
+      } else if (e.code === 'KeyH') {
+        navPanel.classList.toggle('hidden');
+        infoCard.classList.toggle('hidden');
+        hintBar.classList.toggle('hidden');
+      }
+    });
+
+    function drawBackgroundStarfield(time) {
+      for (const s of bgStars) {
+        const a = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(time * 1.7 + s.phase));
+        ctx.globalAlpha = a;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawMilkyWayOuter(time) {
+      const visibility = cam.zoom < 0.75 ? 1 : Math.max(0.18, 1 - (cam.zoom - 0.75) * 0.45);
+      const rot = time * 0.03;
+
+      const nebulae = [
+        { x: -820, z: 420, r: 420, sp: 'nebulaPink' },
+        { x: 940, z: -560, r: 480, sp: 'nebulaCyan' },
+        { x: -380, z: -980, r: 440, sp: 'galaxy' }
+      ];
+      for (const n of nebulae) {
+        const p = project3D(n.x, 0, n.z);
+        if (p) drawGlow(n.sp, p.x, p.y, n.r * p.scale, 0.55 * visibility);
+      }
+
+      for (let i = 0; i < milkyWayStars.length; i++) {
+        const st = milkyWayStars[i];
+        const a = st.angle + rot;
+        const p = project3D(Math.cos(a) * st.r, st.y, Math.sin(a) * st.r);
+        if (!p) continue;
+        const sz = Math.max(0.8, st.size * p.scale);
+        ctx.globalAlpha = st.alpha * visibility;
+        ctx.fillStyle = st.color;
+        ctx.fillRect(p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBelt(particles, time, color) {
+      if (cam.zoom < 0.22) return;
+      ctx.fillStyle = color;
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        const a = pt.angle + time * pt.speed * 0.35;
+        const p = project3D(Math.cos(a) * pt.r, pt.y, Math.sin(a) * pt.r);
+        if (!p) continue;
+        const sz = Math.max(0.7, pt.size * p.scale);
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillRect(p.x, p.y, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawComet(time) {
+      if (cam.zoom < 0.2) return;
+      const a = time * 0.22 + 1.1;
+      const cx = Math.cos(a) * 320 + 90;
+      const cz = Math.sin(a) * 190;
+      const cy = Math.sin(a) * 42;
+      const head = project3D(cx, cy, cz);
+      const len = Math.hypot(cx, cy, cz) || 1;
+      const tail = project3D(cx + (cx / len) * 68, cy + (cy / len) * 68, cz + (cz / len) * 68);
+      if (!head || !tail) return;
+
+      const grad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+      grad.addColorStop(0, 'rgba(185, 240, 255, 0.9)');
+      grad.addColorStop(1, 'rgba(120, 200, 255, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(1.5, 3.2 * head.scale);
+      ctx.beginPath();
+      ctx.moveTo(head.x, head.y);
+      ctx.lineTo(tail.x, tail.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#e8fbff';
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, Math.max(1.6, 2.6 * head.scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBlackHoleScene(time) {
+      const center = project3D(0, 0, 0);
+      if (!center) return;
+      const horizonR = 46 * center.scale;
+
+      drawGlow('bh', center.x, center.y, horizonR * 3.8, 0.6);
+
+      ctx.strokeStyle = 'rgba(255, 195, 115, 0.62)';
+      ctx.lineWidth = Math.max(2, 5 * center.scale);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, horizonR * 1.24, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 145, 70, 0.36)';
+      ctx.lineWidth = Math.max(1.5, 3.2 * center.scale);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, horizonR * 1.22, Math.PI * 0.08, Math.PI * 0.92);
+      ctx.stroke();
+
+      for (const d of bhDisk) {
+        const a = d.a + time * d.speed;
+        const p = project3D(Math.cos(a) * d.r, d.y, Math.sin(a) * d.r);
+        if (!p || p.z < center.z) continue;
+        const sz = Math.max(0.8, d.size * p.scale);
+        ctx.globalAlpha = d.alpha;
+        ctx.fillStyle = d.color;
+        ctx.fillRect(p.x, p.y, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, horizonR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 236, 185, 0.92)';
+      ctx.lineWidth = Math.max(1.5, 2.4 * center.scale);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, horizonR + 1, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (const d of bhDisk) {
+        const a = d.a + time * d.speed;
+        const p = project3D(Math.cos(a) * d.r, d.y, Math.sin(a) * d.r);
+        if (!p || p.z > center.z) continue;
+        const sz = Math.max(0.8, d.size * p.scale);
+        ctx.globalAlpha = d.alpha;
+        ctx.fillStyle = d.color;
+        ctx.fillRect(p.x, p.y, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawCutawayOverlay(b, proj, r) {
+      if (!b.layers || r < 18) return;
+      ctx.save();
+      ctx.translate(proj.x, proj.y);
+
+      // Cut out a 90-degree upper-right 3D wedge to reveal concentric interior layers
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r * 0.98);
+      ctx.arc(0, 0, r * 0.98, -Math.PI * 0.5, 0.08);
+      ctx.closePath();
+      ctx.clip();
+
+      // Dark cross-section recess
+      ctx.fillStyle = '#090a10';
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+
+      // Draw concentric internal layers from outer to inner
+      for (let i = 0; i < b.layers.length; i++) {
+        const layer = b.layers[i];
+        const lr = r * layer.frac * 0.97;
+        ctx.fillStyle = layer.color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, lr, -Math.PI * 0.5, 0.08);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp 3D rim edge between layers
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = Math.max(1, r * 0.015);
+        ctx.stroke();
+      }
+
+      // 3D bevel highlight along vertical and horizontal cut faces
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.97);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(r * 0.97, r * 0.075);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawMultiBandSaturnRing(proj, r, ring, isFront) {
+      const startA = isFront ? 0 : Math.PI;
+      const endA = isFront ? Math.PI : Math.PI * 2;
+      const bands = [
+        { inner: 1.32, outer: 1.58, color: 'rgba(185, 165, 130, 0.48)' },
+        { inner: 1.60, outer: 1.98, color: 'rgba(242, 222, 180, 0.85)' },
+        // Cassini Division gap around 1.98 - 2.06
+        { inner: 2.06, outer: 2.42, color: 'rgba(220, 198, 155, 0.68)' }
+      ];
+      ctx.save();
+      for (const bd of bands) {
+        const midR = r * ((bd.inner + bd.outer) * 0.5);
+        const thick = Math.max(1.2, r * (bd.outer - bd.inner));
+        ctx.strokeStyle = bd.color;
+        ctx.lineWidth = thick;
+        ctx.beginPath();
+        ctx.ellipse(proj.x, proj.y, midR, midR * 0.36, -ring.tilt, startA, endA);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawPlanetSphere(b, proj, r, time) {
+      const isSelected = cam.selectedId === b.id;
+
+      if (b.id === 'sun') {
+        drawGlow('sun', proj.x, proj.y, r * 3.8, 0.95);
+        const sGrad = ctx.createRadialGradient(
+          proj.x - r * 0.2,
+          proj.y - r * 0.2,
+          r * 0.1,
+          proj.x,
+          proj.y,
+          r
+        );
+        sGrad.addColorStop(0, b.c1);
+        sGrad.addColorStop(0.65, b.c2);
+        sGrad.addColorStop(1, b.c3);
+        ctx.fillStyle = sGrad;
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isSelected && cutawayMode) {
+          drawCutawayOverlay(b, proj, r);
+        }
+        return;
+      }
+
+      if (b.atmosphere && r > 6) {
+        ctx.fillStyle = b.atmosphere;
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, r * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Back half of ring
+      if (b.ring) {
+        if (b.id === 'saturn') {
+          drawMultiBandSaturnRing(proj, r, b.ring, false);
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(165, 235, 245, 0.42)';
+          ctx.lineWidth = Math.max(1.4, (b.ring.outer - b.ring.inner) * proj.scale * 0.55);
+          ctx.beginPath();
+          ctx.ellipse(
+            proj.x,
+            proj.y,
+            ((b.ring.inner + b.ring.outer) * 0.5) * proj.scale,
+            ((b.ring.inner + b.ring.outer) * 0.5) * proj.scale * 0.36,
+            -b.ring.tilt,
+            Math.PI,
+            Math.PI * 2
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Main 3D planet sphere
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(proj.x, proj.y, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      const grad = ctx.createRadialGradient(
+        proj.x - r * 0.38,
+        proj.y - r * 0.38,
+        r * 0.1,
+        proj.x,
+        proj.y,
+        r * 1.15
+      );
+      grad.addColorStop(0, b.c1);
+      grad.addColorStop(0.55, b.c2);
+      grad.addColorStop(1, b.c3);
+      ctx.fillStyle = grad;
+      ctx.fillRect(proj.x - r, proj.y - r, r * 2, r * 2);
+
+      // Detailed close-up surface textures
+      if (r > 12) {
+        if (b.surfaceType === 'jupiter') {
+          const stripes = [
+            { y: -0.58, h: 0.11, c: 'rgba(135, 76, 38, 0.38)' },
+            { y: -0.34, h: 0.14, c: 'rgba(110, 56, 26, 0.45)' },
+            { y: -0.06, h: 0.10, c: 'rgba(255, 244, 225, 0.32)' },
+            { y: 0.12, h: 0.16, c: 'rgba(120, 62, 30, 0.44)' },
+            { y: 0.42, h: 0.12, c: 'rgba(95, 50, 24, 0.36)' }
+          ];
+          for (const st of stripes) {
+            ctx.fillStyle = st.c;
+            ctx.fillRect(proj.x - r, proj.y + r * st.y, r * 2, r * st.h);
+          }
+          // Great Red Spot
+          ctx.fillStyle = 'rgba(210, 74, 42, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x + r * 0.24, proj.y + r * 0.26, r * 0.23, r * 0.13, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (b.surfaceType === 'saturn') {
+          ctx.fillStyle = 'rgba(130, 98, 48, 0.26)';
+          ctx.fillRect(proj.x - r, proj.y - r * 0.34, r * 2, r * 0.12);
+          ctx.fillRect(proj.x - r, proj.y - r * 0.08, r * 2, r * 0.14);
+          ctx.fillRect(proj.x - r, proj.y + r * 0.22, r * 2, r * 0.12);
+        } else if (b.surfaceType === 'earth') {
+          ctx.fillStyle = 'rgba(56, 168, 92, 0.62)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x - r * 0.22, proj.y - r * 0.14, r * 0.38, r * 0.25, 0.4, 0, Math.PI * 2);
+          ctx.ellipse(proj.x + r * 0.26, proj.y + r * 0.18, r * 0.28, r * 0.22, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          // Polar ice & swirling clouds
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x, proj.y - r * 0.88, r * 0.45, r * 0.14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+          ctx.fillRect(proj.x - r, proj.y - r * 0.32, r * 2, r * 0.08);
+          ctx.fillRect(proj.x - r, proj.y + r * 0.15, r * 2, r * 0.07);
+        } else if (b.surfaceType === 'mars') {
+          // Polar ice cap & dark basaltic regions
+          ctx.fillStyle = 'rgba(255, 250, 245, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x, proj.y - r * 0.88, r * 0.38, r * 0.12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(72, 22, 12, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x - r * 0.15, proj.y + r * 0.12, r * 0.42, r * 0.18, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (b.surfaceType === 'cratered') {
+          ctx.fillStyle = 'rgba(55, 58, 68, 0.35)';
+          const craters = [
+            [-0.3, -0.25, 0.18],
+            [0.25, -0.1, 0.22],
+            [-0.1, 0.32, 0.16],
+            [0.32, 0.28, 0.12]
+          ];
+          for (const [cx, cy, cr] of craters) {
+            ctx.beginPath();
+            ctx.arc(proj.x + r * cx, proj.y + r * cy, r * cr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (b.surfaceType === 'neptune') {
+          ctx.fillStyle = 'rgba(18, 35, 115, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(proj.x - r * 0.18, proj.y + r * 0.14, r * 0.24, r * 0.14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Render 3D Internal Cutaway Structure if active on selected body
+      if (isSelected && cutawayMode) {
+        drawCutawayOverlay(b, proj, r);
+      }
+
+      // Front half of ring
+      if (b.ring) {
+        if (b.id === 'saturn') {
+          drawMultiBandSaturnRing(proj, r, b.ring, true);
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(165, 235, 245, 0.42)';
+          ctx.lineWidth = Math.max(1.4, (b.ring.outer - b.ring.inner) * proj.scale * 0.55);
+          ctx.beginPath();
+          ctx.ellipse(
+            proj.x,
+            proj.y,
+            ((b.ring.inner + b.ring.outer) * 0.5) * proj.scale,
+            ((b.ring.inner + b.ring.outer) * 0.5) * proj.scale * 0.36,
+            -b.ring.tilt,
+            0,
+            Math.PI
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function render(now) {
+      const rawDt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      const dt = paused ? 0 : rawDt;
+      simTime += dt;
+
+      const selected = bodyMap[cam.selectedId];
+      if (selected && !selected.isView && selected.id !== 'sun') {
+        const pos = getBodyPosition3D(selected, simTime);
+        cam.targetFocusX = pos.x;
+        cam.targetFocusY = pos.y;
+        cam.targetFocusZ = pos.z;
+      } else {
+        cam.targetFocusX = 0;
+        cam.targetFocusY = 0;
+        cam.targetFocusZ = 0;
+      }
+
+      if (!cam.dragging && !paused) {
+        cam.targetYaw += rawDt * 0.04;
+      }
+
+      const lerp = Math.min(1, rawDt * 6.5);
+      cam.yaw += (cam.targetYaw - cam.yaw) * lerp;
+      cam.pitch += (cam.targetPitch - cam.pitch) * lerp;
+      cam.zoom += (cam.targetZoom - cam.zoom) * lerp;
+      cam.focusX += (cam.targetFocusX - cam.focusX) * lerp;
+      cam.focusY += (cam.targetFocusY - cam.focusY) * lerp;
+      cam.focusZ += (cam.targetFocusZ - cam.focusZ) * lerp;
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, width, height);
+
+      drawBackgroundStarfield(simTime);
+
+      if (cam.selectedId === 'blackhole') {
+        drawBlackHoleScene(simTime);
+        requestAnimationFrame(render);
+        return;
+      }
+
+      drawMilkyWayOuter(simTime);
+      drawBelt(asteroidBelt, simTime, '#9aa1b2');
+      drawBelt(kuiperBelt, simTime, '#88a8d8');
+      drawComet(simTime);
+
+      screenHitTargets.length = 0;
+      const renderItems = [];
+
+      for (const b of BODIES) {
+        if (b.isView) continue;
+
+        if (b.dist > 0 && cam.zoom >= 0.22) {
+          ctx.strokeStyle = cam.selectedId === b.id
+            ? 'rgba(130, 175, 255, 0.38)'
+            : 'rgba(155, 180, 255, 0.13)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          const segs = 72;
+          let started = false;
+          for (let s = 0; s <= segs; s++) {
+            const a = (Math.PI * 2 * s) / segs;
+            const op = project3D(Math.cos(a) * b.dist, 0, Math.sin(a) * b.dist);
+            if (!op) continue;
+            if (!started) {
+              ctx.moveTo(op.x, op.y);
+              started = true;
+            } else {
+              ctx.lineTo(op.x, op.y);
+            }
+          }
+          ctx.stroke();
+        }
+
+        const pos = getBodyPosition3D(b, simTime);
+        const proj = project3D(pos.x, pos.y, pos.z);
+        if (proj) {
+          renderItems.push({ type: 'body', body: b, pos, proj });
+        }
+
+        if (b.moons && b.moons.length > 0 && cam.zoom >= 0.5) {
+          for (const m of b.moons) {
+            // Draw moon orbit path when zoomed onto parent planet
+            if (cam.selectedId === b.id && cam.zoom >= 2.5) {
+              ctx.strokeStyle = 'rgba(180, 205, 255, 0.22)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              let mStart = false;
+              for (let ms = 0; ms <= 36; ms++) {
+                const ma = (Math.PI * 2 * ms) / 36;
+                const mp = project3D(pos.x + Math.cos(ma) * m.dist, 0, pos.z + Math.sin(ma) * m.dist);
+                if (!mp) continue;
+                if (!mStart) {
+                  ctx.moveTo(mp.x, mp.y);
+                  mStart = true;
+                } else {
+                  ctx.lineTo(mp.x, mp.y);
+                }
+              }
+              ctx.stroke();
+            }
+
+            const ma = m.phase + simTime * m.speed * 0.7;
+            const mx = pos.x + Math.cos(ma) * m.dist;
+            const mz = pos.z + Math.sin(ma) * m.dist;
+            const mProj = project3D(mx, 0, mz);
+            if (mProj) {
+              renderItems.push({ type: 'moon', moon: m, parent: b, proj: mProj });
+            }
+          }
+        }
+      }
+
+      renderItems.sort((a, b) => b.proj.z - a.proj.z);
+
+      for (const item of renderItems) {
+        if (item.type === 'body') {
+          const { body, proj } = item;
+          const r = Math.max(body.id === 'sun' ? 4 : 2.5, body.radius * proj.scale);
+          drawPlanetSphere(body, proj, r, simTime);
+          screenHitTargets.push({ id: body.id, x: proj.x, y: proj.y, r });
+
+          if ((cam.zoom >= 0.45 && body.id !== 'pluto') || cam.selectedId === body.id || cam.zoom >= 1.8) {
+            ctx.fillStyle = cam.selectedId === body.id ? '#ffffff' : 'rgba(215, 225, 255, 0.75)';
+            ctx.font = '11px system-ui, -apple-system, sans-serif';
+            ctx.fillText(body.name, proj.x + r + 6, proj.y + 4);
+          }
+        } else {
+          const { moon, parent, proj } = item;
+          const mr = Math.max(1.3, moon.r * proj.scale);
+          ctx.fillStyle = moon.color;
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, mr, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (cam.selectedId === parent.id && cam.zoom >= 2.8) {
+            ctx.fillStyle = 'rgba(210, 222, 255, 0.85)';
+            ctx.font = '10px system-ui, -apple-system, sans-serif';
+            ctx.fillText(moon.name, proj.x + mr + 4, proj.y + 3);
+          }
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    resize();
+    initCosmicField();
+    selectBody('solar');
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
